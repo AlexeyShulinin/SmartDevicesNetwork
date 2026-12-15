@@ -2,7 +2,10 @@
 
 on:
   workflow_dispatch:
-    
+  
+permissions:
+  contents: read
+  
 env:
   PROJECT_NAME: SmartDevicesNetwork.WebApi
   DOCKER_WEB_API_IMAGE_NAME: smart-devices-network-api

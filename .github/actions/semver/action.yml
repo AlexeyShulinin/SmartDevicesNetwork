@@ -1,0 +1,78 @@
+name: Bump semantic version
+description: Bumps a semantic version by major, minor, or patch.
+
+inputs:
+  current-version:
+    description: Current semantic version, optionally prefixed with v.
+    required: true
+  bump-type:
+    description: "Version component to bump: major, minor, or patch."
+    required: true
+
+outputs:
+  version:
+    description: The bumped semantic version.
+    value: ${{ steps.bump.outputs.version }}
+
+runs:
+  using: composite
+  steps:
+    - name: Bump version
+      id: bump
+      shell: bash
+      env:
+        CURRENT_VERSION: ${{ inputs.current-version }}
+        BUMP_TYPE: ${{ inputs.bump-type }}
+      run: |
+        node <<'NODE'
+        const fs = require("node:fs");
+
+        const bumpType = process.env.BUMP_TYPE;
+        if (!["major", "minor", "patch"].includes(bumpType)) {
+          throw new Error(`Invalid bump type "${bumpType}". Use major, minor, or patch.`);
+        }
+
+        const pattern =
+          /^(v?)(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+        const currentVersion = process.env.CURRENT_VERSION ?? "";
+        const match = pattern.exec(currentVersion);
+        if (!match) {
+          throw new Error(`Invalid semantic version "${currentVersion}".`);
+        }
+
+        const [, prefix, majorValue, minorValue, patchValue, prerelease] = match;
+        if (
+          prerelease &&
+          prerelease.split(".").some(
+            (identifier) =>
+              /^\d+$/.test(identifier) &&
+              identifier.length > 1 &&
+              identifier.startsWith("0"),
+          )
+        ) {
+          throw new Error(
+            `Invalid semantic version "${currentVersion}": numeric prerelease identifiers cannot have leading zeros.`,
+          );
+        }
+
+        let major = BigInt(majorValue);
+        let minor = BigInt(minorValue);
+        let patch = BigInt(patchValue);
+
+        if (bumpType === "major") {
+          major += 1n;
+          minor = 0n;
+          patch = 0n;
+        } else if (bumpType === "minor") {
+          minor += 1n;
+          patch = 0n;
+        } else {
+          patch += 1n;
+        }
+
+        const outputFile = process.env.GITHUB_OUTPUT;
+        if (!outputFile) {
+          throw new Error("GITHUB_OUTPUT is not set; this action must run in GitHub Actions.");
+        }
+        fs.appendFileSync(outputFile, `version=${prefix}${major}.${minor}.${patch}\n`);
+        NODE
