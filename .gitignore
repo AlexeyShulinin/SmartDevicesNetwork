@@ -5,6 +5,7 @@ obj
 log
 data
 secrets
+.env
 *.user
 *bin
 *.log
