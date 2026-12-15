@@ -4,6 +4,9 @@ on:
   pull_request:
     types: [ opened, synchronize ]
     branches: [ master ]
+    paths:
+      - 'SmartDevicesNetwork.WebApi/**'
+      - 'SmartDevicesNetwork.Tests/**'
 
 permissions:
   actions: read
@@ -11,6 +14,10 @@ permissions:
   issues: write
   pull-requests: write
   security-events: write
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   pr-check-workflow:
